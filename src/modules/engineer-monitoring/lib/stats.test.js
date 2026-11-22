@@ -4,6 +4,7 @@ import {
   generateRejectedScheduleTextReport,
   getTaskRejectInfo,
   isEngineerScheduleRejected,
+  isPestControlMaintenance,
 } from "../components/EngineerRejectedScheduleReport";
 import {
   calculateWoCtoPrice,
@@ -381,6 +382,86 @@ describe("Engineer Monitoring Stats Calculation", () => {
       expect(report).toContain(
         "Mohon tim Supervisor / Leader untuk segera reassign atau tindak lanjuti WO di atas. 🙏",
       );
+    });
+
+    it("identifies Pest Control Maintenance tasks correctly", () => {
+      const pestControlTask = {
+        id: 1452005,
+        wo_type: "Maintenance",
+        wo_articles: "Pest Control",
+      };
+      expect(isPestControlMaintenance(pestControlTask)).toBe(true);
+
+      const nonPestControlTask = {
+        id: 1452006,
+        wo_type: "Perbaikan",
+        wo_articles: "Pest Control",
+      };
+      expect(isPestControlMaintenance(nonPestControlTask)).toBe(false);
+
+      const acMaintenanceTask = {
+        id: 1452007,
+        wo_type: "Maintenance",
+        wo_articles: "AC",
+      };
+      expect(isPestControlMaintenance(acMaintenanceTask)).toBe(false);
+    });
+
+    it("excludes Pest Control Maintenance tasks from getTaskRejectInfo", () => {
+      const pestControlRejected = {
+        id: 1452005,
+        wo_type: "Maintenance",
+        wo_articles: "Pest Control",
+        reservationtraces_status: "Rejected",
+        detail: [
+          {
+            remark: "Schedule WO from Rifan Agus rejected by Latif Imam Prabowo",
+            created_user: "Latif Imam Prabowo",
+            status: "COMPLETE",
+            isComplete: 1,
+            update_time: "2026-11-22 18:43:22",
+          },
+        ],
+      };
+      const rejectInfo = getTaskRejectInfo(pestControlRejected);
+      expect(rejectInfo.isRejected).toBe(false);
+    });
+
+    it("excludes Pest Control Maintenance tasks from generateRejectedScheduleTextReport", () => {
+      const tasksWithPestControl = [
+        {
+          id: "WO-1",
+          wo_no: "WO-1",
+          fullname: "Rifan Agus",
+          cluster: "RI 5 - Surabaya",
+          towerName: "Puncak Permai Apartment - A",
+          roomName: "Tower A-Floor 18-Unit 28",
+          wo_type: "Maintenance",
+          wo_articles: "Pest Control",
+          reason: "kurang 1 kali treatment",
+        },
+        {
+          id: "WO-2",
+          wo_no: "WO-2",
+          fullname: "Budi Santoso",
+          cluster: "RI 1 - Jakarta PT",
+          towerName: "Tokyo Riverside PIK 2",
+          roomName: "Unit 3",
+          wo_type: "Perbaikan",
+          wo_articles: "AC",
+          reason: "foto kurang jelas",
+        },
+      ];
+
+      const report = generateRejectedScheduleTextReport(tasksWithPestControl, {
+        date: "2026-11-22",
+      });
+
+      expect(report).toContain("📊 Total Rejected: 1 WO | 1 Engineer | 1 Cluster");
+      expect(report).not.toContain("Puncak Permai");
+      expect(report).not.toContain("WO-1");
+      expect(report).toContain("Tokyo Riverside PIK 2");
+      expect(report).toContain("WO-2");
     });
   });
 

@@ -85,11 +85,53 @@ export function isEngineerScheduleRejected(task = {}) {
 }
 
 // ============================================================================
+// HELPER: Check if a work order is Pest Control Maintenance
+// Explicitly excluded from Report & Preview Report Work Order Rejected Engineer
+// ============================================================================
+export function isPestControlMaintenance(task = {}) {
+  if (!task) return false;
+
+  const article = String(
+    task.wo_articles ||
+      task.woArticle ||
+      task.article ||
+      task.articles ||
+      task.workorder_articles ||
+      "",
+  )
+    .trim()
+    .toLowerCase();
+
+  const type = String(task.wo_type || task.woType || task.type || task.workorder_type || "")
+    .trim()
+    .toLowerCase();
+
+  const isArticlePestControl =
+    article === "pest control" ||
+    article.includes("pest control") ||
+    task.workorder_articles_id === 743 ||
+    task.wo_articles_id === 743;
+
+  const isTypeMaintenance =
+    type === "maintenance" ||
+    type.includes("maintenance") ||
+    task.workorder_types_id === 27 ||
+    task.wo_type_id === 27;
+
+  return Boolean(isArticlePestControl && isTypeMaintenance);
+}
+
+// ============================================================================
 // HELPER: Extract rejection status, date, and admin from task or detail history
 // Supports both currently rejected tasks and tasks with rejection logs in detail
 // ============================================================================
 export function getTaskRejectInfo(task = {}) {
   if (!task) return { isRejected: false };
+
+  // Explicitly exclude WO Pest Control Maintenance
+  if (isPestControlMaintenance(task)) {
+    return { isRejected: false };
+  }
 
   // Explicitly exclude "Rejected WO Guarantee"
   const engStatus = String(
@@ -218,12 +260,16 @@ export function generateRejectedScheduleTextReport(
 ) {
   if (!tasks || tasks.length === 0) return "";
 
+  // Explicitly exclude WO Pest Control Maintenance
+  const validTasks = tasks.filter((task) => !isPestControlMaintenance(task));
+  if (validTasks.length === 0) return "";
+
   const dateLabel = formatReportDateTitle(date || today());
   const separator = "----------------------------------------------------------------------------";
 
   // Group tasks by cluster
   const clusterMap = new Map();
-  tasks.forEach((task) => {
+  validTasks.forEach((task) => {
     const cluster = String(task.cluster || task.cluster_name || "Lainnya").trim() || "Lainnya";
     if (!clusterMap.has(cluster)) {
       clusterMap.set(cluster, []);
@@ -232,14 +278,14 @@ export function generateRejectedScheduleTextReport(
   });
 
   const uniqueEngineers = new Set(
-    tasks
+    validTasks
       .map((t) => String(t.fullname || t.engineer || t.currentEngineerName || "").trim())
       .filter((n) => n && n !== "UNASSIGNED" && n !== "—"),
   );
 
   const lines = [
     `*${title.toUpperCase()} (${dateLabel})*`,
-    `📊 Total Rejected: ${tasks.length} WO | ${uniqueEngineers.size} Engineer | ${clusterMap.size} Cluster`,
+    `📊 Total Rejected: ${validTasks.length} WO | ${uniqueEngineers.size} Engineer | ${clusterMap.size} Cluster`,
     separator,
   ];
 
@@ -337,6 +383,9 @@ export default function EngineerRejectedScheduleReport({
     const dateTo_ = dateTo || dateFrom;
 
     const list = scopedTasks.filter((t) => {
+      // Explicitly exclude Pest Control Maintenance
+      if (isPestControlMaintenance(t)) return false;
+
       const rejectInfo = getTaskRejectInfo(t);
       if (!rejectInfo.isRejected) return false;
 

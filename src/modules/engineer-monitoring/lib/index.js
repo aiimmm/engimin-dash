@@ -324,4 +324,5 @@ export function compareRiClusters(aCluster, bCluster) {
 export {
   extractAdminCompletedNote,
   isEngineerScheduleRejected,
+  isPestControlMaintenance,
 } from "../components/EngineerRejectedScheduleReport";
