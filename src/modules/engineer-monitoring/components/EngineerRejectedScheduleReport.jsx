@@ -527,6 +527,7 @@ export default function EngineerRejectedScheduleReport({
             columns={EngineerRejectedScheduleColumns}
             hideReportAndExport={true}
             showTracingScheduleFilter={false}
+            persistFilters={false}
             classNameInputGroup="mb-2!"
           />
         )}

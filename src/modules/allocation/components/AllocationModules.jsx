@@ -271,6 +271,7 @@ export const AllocationModules = () => {
                   tabName={tab.title}
                   date={dateRange.from}
                   selectedClusters={selectedClusterLabels}
+                  onRefresh={() => query.refetch()}
                 />
                 <Separator className="my-4" />
                 <NonInHousePreviewReports

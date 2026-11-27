@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/auth/logout (Logout Endpoint)
 // Purpose: Clear session cookie and invalidate active user session
@@ -8,7 +9,7 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { isSameOrigin } from "@/lib/security";
 
-export async function POST(request) {
+async function handlePOST(request) {
   if (!isSameOrigin(request)) {
     return NextResponse.json({ message: "Origin is not allowed." }, { status: 403 });
   }
@@ -24,3 +25,5 @@ export async function POST(request) {
   });
   return response;
 }
+
+export const POST = withApiCrypto(handlePOST);

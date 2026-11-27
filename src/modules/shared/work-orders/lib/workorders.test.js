@@ -312,7 +312,7 @@ describe("work order adapters", () => {
     expect(today()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
-  it("creates the required action dates payload", () => {
+  it("creates the required action dates payload with all departments by default", () => {
     const payload = createActionDatesPayload({
       dateFrom: "2026-09-01",
       dateTo: "2026-09-01",
@@ -323,7 +323,7 @@ describe("work order adapters", () => {
       status: ["1", "2"],
       cluster_id: [],
       engginerId: "",
-      departmentInCharge: "engineering",
+      departmentInCharge: "",
       actionDate_from: "2026-09-01",
       actionDate_to: "2026-09-01",
       skipCountPaging: 0,
@@ -332,6 +332,11 @@ describe("work order adapters", () => {
       limit: "",
       offset: 0,
     });
+
+    const engineeringPayload = createActionDatesPayload({
+      department: "engineering",
+    });
+    expect(engineeringPayload.departmentInCharge).toBe("engineering");
   });
 
   it("returns yesterday date in yyyy-MM-dd format", () => {

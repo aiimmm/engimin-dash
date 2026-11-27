@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/workorders/[id] (Work Order Details Endpoint)
 // Purpose: Fetch detail of a single work order by ID or WO Number
@@ -15,7 +16,7 @@ import {
 } from "@/modules/shared/work-orders/lib";
 import { NextResponse } from "next/server";
 
-export async function GET(_request, { params }) {
+async function handleGET(_request, { params }) {
   const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return NextResponse.json({ message: "Sesi berakhir." }, { status: 401 });
@@ -43,3 +44,5 @@ export async function GET(_request, { params }) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const GET = withApiCrypto(handleGET);

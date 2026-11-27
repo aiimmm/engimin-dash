@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/workorders (Work Orders Data Fetcher)
 // Purpose: Fetch and enrich work orders for all dashboard tabs (Appointment, Created, Action, Conflict)
@@ -39,7 +40,7 @@ import {
 } from "@/modules/shared/work-orders/lib";
 import { NextResponse } from "next/server";
 
-export async function GET(request) {
+async function handleGET(request) {
   const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return NextResponse.json({ message: "Session expired." }, { status: 401 });
@@ -53,9 +54,26 @@ export async function GET(request) {
   const fetchAll = query.get("all") === "1";
   const page = Math.max(1, Number(query.get("page") || 1));
   const limit = fetchAll ? "" : Math.min(100, Math.max(5, Number(query.get("limit") || 10)));
+  const rawClusterQuery =
+    query.getAll("cluster").length > 0
+      ? query.getAll("cluster")
+      : query.getAll("cluster[]").length > 0
+        ? query.getAll("cluster[]")
+        : query.getAll("cluster_id").length > 0
+          ? query.getAll("cluster_id")
+          : query.get("cluster") || query.get("cluster[]") || query.get("cluster_id") || "";
+
+  const parsedCluster = Array.isArray(rawClusterQuery)
+    ? rawClusterQuery.flatMap((item) =>
+        typeof item === "string" && item.includes(",") ? item.split(",") : item,
+      )
+    : typeof rawClusterQuery === "string" && rawClusterQuery.includes(",")
+      ? rawClusterQuery.split(",")
+      : rawClusterQuery;
+
   const baseFilters = {
     status: query.getAll("status"),
-    cluster: query.get("cluster"),
+    cluster: parsedCluster,
     engineer: query.get("engineer"),
     dateFrom: query.get("dateFrom"),
     dateTo: query.get("dateTo"),
@@ -560,3 +578,5 @@ export async function GET(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const GET = withApiCrypto(handleGET);

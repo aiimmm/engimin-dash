@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/auth/login (Login Endpoint)
 // Purpose: Authenticate user credentials, set iron-session cookie, and log to Google Sheet
@@ -25,7 +26,7 @@ function getClientIp(request) {
   return request.ip || "-";
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   if (!isSameOrigin(request)) {
     return NextResponse.json({ message: "Origin is not allowed." }, { status: 403 });
   }
@@ -83,3 +84,5 @@ export async function POST(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const POST = withApiCrypto(handlePOST);

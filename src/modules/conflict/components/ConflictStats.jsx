@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatsCard } from "@/modules/shared/components/DashboardComponents";
 import {
   Alert02Icon,
@@ -14,7 +15,7 @@ import {
   WrenchIcon,
 } from "@hugeicons/core-free-icons";
 
-export const ConflictStats = ({ stats }) => {
+export const ConflictStats = ({ stats, isLoading = false }) => {
   const safeStats = stats || {
     Total: 0,
     TotalUnit: 0,
@@ -29,6 +30,16 @@ export const ConflictStats = ({ stats }) => {
     TechnicalAuditor: 0,
     Unassigned: 0,
   };
+
+  if (isLoading) {
+    return (
+      <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <Skeleton key={i} className="h-24 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

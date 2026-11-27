@@ -2,7 +2,8 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CardContent, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -20,7 +21,10 @@ import {
 } from "@/modules/allocation/lib/reports";
 import {
   AppleReminderIcon,
+  CalendarClockIcon,
+  Cancel01Icon,
   DoorOpenIcon,
+  UserCheck01FreeIcons,
   UserCheck01Icon,
   UserGroupIcon,
 } from "@hugeicons/core-free-icons";
@@ -28,6 +32,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ChevronDownIcon, FilterXIcon, SearchIcon, UsersIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ReassignTaskDialog } from "./ReassignTaskDialog";
+import { RescheduleTaskDialog } from "./RescheduleTaskDialog";
 
 /** Warna titik status — kecil & lembut supaya tidak melelahkan mata */
 const DOT_CLASSES = {
@@ -201,10 +207,11 @@ function getInitials(name = "") {
  *        ● In-House  ● Guest Appointment
  *        │ catatan
  */
-function ScheduleRow({ row }) {
+function ScheduleRow({ row, isSelected, onToggleSelect }) {
   const rawStatus = String(row.rawRow?.status || "New");
   const tracingHref = getWorkOrderTracingUrl(row.woNo, rawStatus);
   const woNoRef = useRef(null);
+  const taskId = String(row.rawRow?.id || row.woNo);
 
   // Klik 1x: select seluruh teks nomor WO
   const handleSelect = () => {
@@ -224,7 +231,19 @@ function ScheduleRow({ row }) {
   };
 
   return (
-    <li className="flex gap-3 px-3 py-3 transition-colors hover:bg-muted/30 sm:gap-4 sm:px-4">
+    <li
+      className={cn(
+        "flex items-start gap-3 px-3 py-3 transition-colors hover:bg-muted/30 sm:gap-4 sm:px-4",
+        isSelected && "bg-primary/5",
+      )}
+    >
+      <Checkbox
+        checked={isSelected}
+        onCheckedChange={() => onToggleSelect(taskId)}
+        aria-label={`Pilih ${row.woNo}`}
+        className="mt-0.5 shrink-0"
+      />
+
       {/* Jam */}
       <time className="w-8 shrink-0 font-mono text-[10px] font-semibold tabular-nums text-foreground/80">
         {row.time}
@@ -294,11 +313,21 @@ function ScheduleRow({ row }) {
 }
 
 /** Satu section engineer: header + list WO */
-function EngineerGroup({ group }) {
+function EngineerGroup({ group, selectedTaskIds, onToggleSelect, onToggleGroup }) {
+  const groupTaskIds = group.formattedRows.map((r) => String(r.rawRow?.id || r.woNo));
+  const allGroupSelected =
+    groupTaskIds.length > 0 && groupTaskIds.every((id) => selectedTaskIds.includes(id));
+
   return (
     <section className="overflow-hidden rounded-2xl border bg-card">
       <header className="flex items-center justify-between gap-3 border-b bg-linear-to-t from-primary/5 to-card px-3 py-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-3">
+          <Checkbox
+            checked={allGroupSelected}
+            onCheckedChange={() => onToggleGroup(groupTaskIds, allGroupSelected)}
+            aria-label={`Pilih semua task ${group.engineerName}`}
+            className="shrink-0"
+          />
           <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-black/5 bg-neutral-200 text-xs font-bold text-foreground dark:border-white/5 dark:bg-neutral-800">
             {getInitials(group.engineerName)}
           </div>
@@ -316,9 +345,17 @@ function EngineerGroup({ group }) {
       </header>
 
       <ul className="divide-y divide-border/60">
-        {group.formattedRows.map((row, rIdx) => (
-          <ScheduleRow key={`${row.woNo}-${rIdx}`} row={row} />
-        ))}
+        {group.formattedRows.map((row, rIdx) => {
+          const taskId = String(row.rawRow?.id || row.woNo);
+          return (
+            <ScheduleRow
+              key={`${row.woNo}-${rIdx}`}
+              row={row}
+              isSelected={selectedTaskIds.includes(taskId)}
+              onToggleSelect={onToggleSelect}
+            />
+          );
+        })}
       </ul>
     </section>
   );
@@ -329,6 +366,7 @@ export const AllocationScheduleView = ({
   tabName = "Engineer Internal",
   date = "",
   selectedClusters = [],
+  onRefresh,
 }) => {
   const [copied, setCopied] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -336,6 +374,9 @@ export const AllocationScheduleView = ({
   const [filterInHouse, setFilterInHouse] = useState("all"); // "all" | "inhouse" | "noninhouse"
   const [filterGuest, setFilterGuest] = useState(false); // true = hanya Guest Appointment
   const [filterStatus, setFilterStatus] = useState("all"); // "all" | nilai di STATUS_OPTIONS
+  const [selectedTaskIds, setSelectedTaskIds] = useState([]);
+  const [reassignOpen, setReassignOpen] = useState(false);
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
 
   // Ada filter yang sedang aktif?
   const hasActiveFilter = filterInHouse !== "all" || filterGuest || filterStatus !== "all";
@@ -437,6 +478,42 @@ export const AllocationScheduleView = ({
   const totalFilteredRows = useMemo(() => {
     return filteredGroups.reduce((acc, g) => acc + g.formattedRows.length, 0);
   }, [filteredGroups]);
+
+  const selectedTasks = useMemo(() => {
+    if (selectedTaskIds.length === 0) return [];
+    const selectedSet = new Set(selectedTaskIds);
+    const list = [];
+    for (const g of groupedEngineers) {
+      for (const r of g.formattedRows) {
+        const id = String(r.rawRow?.id || r.woNo);
+        if (selectedSet.has(id)) list.push(r);
+      }
+    }
+    return list;
+  }, [groupedEngineers, selectedTaskIds]);
+
+  const handleToggleSelect = (taskId) => {
+    setSelectedTaskIds((prev) =>
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId],
+    );
+  };
+
+  const handleToggleGroup = (groupIds, allSelected) => {
+    setSelectedTaskIds((prev) => {
+      if (allSelected) {
+        const removeSet = new Set(groupIds);
+        return prev.filter((id) => !removeSet.has(id));
+      }
+      const next = new Set(prev);
+      groupIds.forEach((id) => next.add(id));
+      return Array.from(next);
+    });
+  };
+
+  const handleActionSuccess = () => {
+    setSelectedTaskIds([]);
+    if (onRefresh) onRefresh();
+  };
 
   // Generate copyable text for current view
   const fullReportText = useMemo(() => {
@@ -561,6 +638,86 @@ export const AllocationScheduleView = ({
               </Button>
             )}
           </div>
+
+          {/* Selection Action Bar */}
+          {selectedTasks.length > 0 && (
+            <Card
+              role="region"
+              aria-live="polite"
+              aria-label="Aksi task terpilih"
+              className="animate-in fade-in slide-in-from-top-1 duration-200 p-0"
+            >
+              <CardContent className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-3.5">
+                {/* Info */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex size-10 shrink-0 flex-col items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <span className="text-sm font-bold leading-none tabular-nums">
+                        {selectedTasks.length}
+                      </span>
+                      <span className="mt-0.5 text-[8px] font-medium uppercase leading-none tracking-wider opacity-70">
+                        WO
+                      </span>
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-semibold text-foreground">Task dipilih</p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        dari {totalFilteredRows} work order yang tampil
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Batal (mobile: di pojok kanan atas info) */}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="shrink-0 rounded-full text-muted-foreground sm:hidden flex justify-center"
+                    onClick={() => setSelectedTaskIds([])}
+                    aria-label="Batalkan pilihan"
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
+                  </Button>
+                </div>
+
+                {/* Aksi */}
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="flex-1 gap-2 sm:flex-none text-xs"
+                    onClick={() => setRescheduleOpen(true)}
+                  >
+                    <HugeiconsIcon icon={CalendarClockIcon} className="size-4" />
+                    Reschedule
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="flex-1 gap-2 sm:flex-none text-xs"
+                    onClick={() => setReassignOpen(true)}
+                  >
+                    <HugeiconsIcon icon={UserCheck01FreeIcons} className="size-4" />
+                    Reassign
+                  </Button>
+
+                  {/* Batal (desktop) */}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="secondary"
+                    className="hidden shrink-0 sm:inline-flex"
+                    onClick={() => setSelectedTaskIds([])}
+                    aria-label="Batalkan pilihan"
+                    title="Batalkan pilihan"
+                  >
+                    <HugeiconsIcon icon={Cancel01Icon} className="size-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Schedule List Content */}
@@ -578,11 +735,35 @@ export const AllocationScheduleView = ({
           // Schedule List Groups
           <div className="space-y-4">
             {filteredGroups.map((group) => (
-              <EngineerGroup key={group.engineerName} group={group} />
+              <EngineerGroup
+                key={group.engineerName}
+                group={group}
+                selectedTaskIds={selectedTaskIds}
+                onToggleSelect={handleToggleSelect}
+                onToggleGroup={handleToggleGroup}
+              />
             ))}
           </div>
         )}
       </CardContent>
+
+      {reassignOpen && (
+        <ReassignTaskDialog
+          open={reassignOpen}
+          onOpenChange={setReassignOpen}
+          selectedTasks={selectedTasks}
+          onSuccess={handleActionSuccess}
+        />
+      )}
+
+      {rescheduleOpen && (
+        <RescheduleTaskDialog
+          open={rescheduleOpen}
+          onOpenChange={setRescheduleOpen}
+          selectedTasks={selectedTasks}
+          onSuccess={handleActionSuccess}
+        />
+      )}
     </div>
   );
 };

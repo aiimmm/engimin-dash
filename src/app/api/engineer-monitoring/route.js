@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/engineer-monitoring (Active Engineer Monitoring Dashboard)
 // Purpose: Aggregate summary statistics, task lists, and engineer performance metrics
@@ -323,7 +324,7 @@ async function getCachedEngineeringList(userId, headers) {
   return list;
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return NextResponse.json({ message: "Session expired." }, { status: 401 });
@@ -716,3 +717,5 @@ export async function GET(request) {
     inFlightRequests.delete(cacheKey);
   }
 }
+
+export const GET = withApiCrypto(handleGET);

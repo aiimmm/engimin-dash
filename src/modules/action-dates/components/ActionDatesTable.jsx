@@ -125,7 +125,7 @@ export const ActionDatesTable = ({
           {/* {dateLabel && <>{dateLabel}</>} */}
         </CardTitle>
         <CardDescription className="text-muted-foreground">
-          Work orders yang dijadwalkan kemarin berdasarkan action dates di{" "}
+          Work orders berdasarkan action dates {dateLabel ? `periode ${dateLabel}` : ""} di{" "}
           <span className={selectedClusters?.length > 0 ? "uppercase" : ""}>{clusterLabel}</span>.
         </CardDescription>
       </div>

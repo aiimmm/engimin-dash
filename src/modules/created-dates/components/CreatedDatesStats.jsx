@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatsCard } from "@/modules/shared/components/DashboardComponents";
 import {
   ArrowBigDownDashIcon,
@@ -14,7 +15,7 @@ import {
   Summation01Icon,
 } from "@hugeicons/core-free-icons";
 
-export const CreatedDatesStats = ({ stats, selectedClusters = [] }) => {
+export const CreatedDatesStats = ({ stats, selectedClusters = [], isLoading = false }) => {
   const clusterHelperText = selectedClusters.length > 0 ? "Selected clusters" : "All clusters";
   const safeStats = stats || {
     Total: 0,
@@ -30,6 +31,16 @@ export const CreatedDatesStats = ({ stats, selectedClusters = [] }) => {
     AdminInventory: 0,
     Unassigned: 0,
   };
+
+  if (isLoading) {
+    return (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <Skeleton key={i} className="h-24 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

@@ -29,6 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useUserType } from "@/lib/permissions/UserTypeProvider";
 import { cn } from "@/lib/utils";
 import {
   checkIsInHouse,
@@ -58,8 +59,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { flexRender, useTable } from "@tanstack/react-table";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, FileX2Icon } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
-import { useUserType } from "@/lib/permissions/UserTypeProvider";
+import { useCallback, useMemo, useState } from "react";
+import { useWorkOrderFilters } from "../context/WorkOrderFilterContext";
 import { WorkOrderTableFeatures } from "./DataTableFeatures";
 import { ExtendDialog } from "./ExtendDialog";
 import { MoveDialog } from "./MoveDialog";
@@ -345,34 +346,171 @@ export function DataTable({
   onSelectedClustersChange,
   selectedDics: externalDics,
   onSelectedDicsChange,
+  persistFilters = true,
   classNameInputGroup,
 }) {
-  const [globalFilter, setGlobalFilter] = useState("");
+  const rawSharedFilters = useWorkOrderFilters();
+  const sharedFilters = persistFilters ? rawSharedFilters : null;
+
+  const [localGlobalFilter, setLocalGlobalFilter] = useState("");
+  const globalFilter = sharedFilters ? sharedFilters.tableFilters.globalFilter : localGlobalFilter;
+  const setGlobalFilter = useCallback(
+    (v) =>
+      sharedFilters ? sharedFilters.updateTableFilter("globalFilter", v) : setLocalGlobalFilter(v),
+    [sharedFilters],
+  );
+
   const [internalClusters, setInternalClusters] = useState([]);
-  const selectedClusters = externalClusters !== undefined ? externalClusters : internalClusters;
-  const setSelectedClusters = onSelectedClustersChange || setInternalClusters;
+  const selectedClusters =
+    externalClusters !== undefined
+      ? externalClusters
+      : sharedFilters
+        ? sharedFilters.selectedClusters
+        : internalClusters;
+  const setSelectedClusters =
+    onSelectedClustersChange ||
+    (sharedFilters ? sharedFilters.setSelectedClusters : setInternalClusters);
 
   // [] = "All" (tidak ada filter DIC spesifik), array isi = filter DIC tertentu
   const [internalDics, setInternalDics] = useState([]);
-  const selectedDics = externalDics !== undefined ? externalDics : internalDics;
-  const setSelectedDics = onSelectedDicsChange || setInternalDics;
+  const selectedDics =
+    externalDics !== undefined
+      ? externalDics
+      : sharedFilters
+        ? sharedFilters.tableFilters.selectedDics
+        : internalDics;
+  const setSelectedDics = useCallback(
+    (v) => {
+      if (onSelectedDicsChange) return onSelectedDicsChange(v);
+      if (sharedFilters) return sharedFilters.updateTableFilter("selectedDics", v);
+      return setInternalDics(v);
+    },
+    [onSelectedDicsChange, sharedFilters],
+  );
 
   // Filter single-select ("all" = tanpa filter)
-  const [filterWoStatus, setFilterWoStatus] = useState("all"); // "all"|"new"|"onprogress"|"completed"
-  const [filterTracingStatus, setFilterTracingStatus] = useState("all");
-  const [filterInHouse, setFilterInHouse] = useState("all"); // "all"|"inhouse"|"noninhouse"
-  const [filterEngineer, setFilterEngineer] = useState("all"); // "all"|"assigned"|"unassigned"
-  const [filterRoomStatus, setFilterRoomStatus] = useState("all"); // "all"|"minor"|"major"|"nostatus"
-  const [filterCloseOut, setFilterCloseOut] = useState("all"); // "all"|"open"|"closeout"
-  const [filterWoByOwner, setFilterWoByOwner] = useState("all"); // "all"|"yes"|"no"
-  const [filterPostCharge, setFilterPostCharge] = useState("all"); // "all"|"yes"|"no"
-  const [filterBreakContract, setFilterBreakContract] = useState("all"); // "all"|"yes"|"no"
+  const [localWoStatus, setLocalWoStatus] = useState("all");
+  const filterWoStatus = sharedFilters ? sharedFilters.tableFilters.filterWoStatus : localWoStatus;
+  const setFilterWoStatus = useCallback(
+    (v) =>
+      sharedFilters ? sharedFilters.updateTableFilter("filterWoStatus", v) : setLocalWoStatus(v),
+    [sharedFilters],
+  );
+
+  const [localTracingStatus, setLocalTracingStatus] = useState("all");
+  const filterTracingStatus = sharedFilters
+    ? sharedFilters.tableFilters.filterTracingStatus
+    : localTracingStatus;
+  const setFilterTracingStatus = useCallback(
+    (v) =>
+      sharedFilters
+        ? sharedFilters.updateTableFilter("filterTracingStatus", v)
+        : setLocalTracingStatus(v),
+    [sharedFilters],
+  );
+
+  const [localInHouse, setLocalInHouse] = useState("all");
+  const filterInHouse = sharedFilters ? sharedFilters.tableFilters.filterInHouse : localInHouse;
+  const setFilterInHouse = useCallback(
+    (v) =>
+      sharedFilters ? sharedFilters.updateTableFilter("filterInHouse", v) : setLocalInHouse(v),
+    [sharedFilters],
+  );
+
+  const [localEngineer, setLocalEngineer] = useState("all");
+  const filterEngineer = sharedFilters ? sharedFilters.tableFilters.filterEngineer : localEngineer;
+  const setFilterEngineer = useCallback(
+    (v) =>
+      sharedFilters ? sharedFilters.updateTableFilter("filterEngineer", v) : setLocalEngineer(v),
+    [sharedFilters],
+  );
+
+  const [localRoomStatus, setLocalRoomStatus] = useState("all");
+  const filterRoomStatus = sharedFilters
+    ? sharedFilters.tableFilters.filterRoomStatus
+    : localRoomStatus;
+  const setFilterRoomStatus = useCallback(
+    (v) =>
+      sharedFilters
+        ? sharedFilters.updateTableFilter("filterRoomStatus", v)
+        : setLocalRoomStatus(v),
+    [sharedFilters],
+  );
+
+  const [localCloseOut, setLocalCloseOut] = useState("all");
+  const filterCloseOut = sharedFilters ? sharedFilters.tableFilters.filterCloseOut : localCloseOut;
+  const setFilterCloseOut = useCallback(
+    (v) =>
+      sharedFilters ? sharedFilters.updateTableFilter("filterCloseOut", v) : setLocalCloseOut(v),
+    [sharedFilters],
+  );
+
+  const [localWoByOwner, setLocalWoByOwner] = useState("all");
+  const filterWoByOwner = sharedFilters
+    ? sharedFilters.tableFilters.filterWoByOwner
+    : localWoByOwner;
+  const setFilterWoByOwner = useCallback(
+    (v) =>
+      sharedFilters ? sharedFilters.updateTableFilter("filterWoByOwner", v) : setLocalWoByOwner(v),
+    [sharedFilters],
+  );
+
+  const [localPostCharge, setLocalPostCharge] = useState("all");
+  const filterPostCharge = sharedFilters
+    ? sharedFilters.tableFilters.filterPostCharge
+    : localPostCharge;
+  const setFilterPostCharge = useCallback(
+    (v) =>
+      sharedFilters
+        ? sharedFilters.updateTableFilter("filterPostCharge", v)
+        : setLocalPostCharge(v),
+    [sharedFilters],
+  );
+
+  const [localBreakContract, setLocalBreakContract] = useState("all");
+  const filterBreakContract = sharedFilters
+    ? sharedFilters.tableFilters.filterBreakContract
+    : localBreakContract;
+  const setFilterBreakContract = useCallback(
+    (v) =>
+      sharedFilters
+        ? sharedFilters.updateTableFilter("filterBreakContract", v)
+        : setLocalBreakContract(v),
+    [sharedFilters],
+  );
 
   const [rowSelection, setRowSelection] = useState({});
-  const [sorting, setSorting] = useState([]);
+  const [localSorting, setLocalSorting] = useState([]);
+  const sorting = sharedFilters ? sharedFilters.tableFilters.sorting : localSorting;
+  const setSorting = useCallback(
+    (v) => (sharedFilters ? sharedFilters.updateTableFilter("sorting", v) : setLocalSorting(v)),
+    [sharedFilters],
+  );
+
   const [columnFilters, setColumnFilters] = useState([]);
   const [columnVisibility, setColumnVisibility] = useState(initialColumnVisibility);
-  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 });
+  const [localPageIndex, setLocalPageIndex] = useState(0);
+  const [localPageSize, setLocalPageSize] = useState(10);
+  const pageSize = sharedFilters ? sharedFilters.tableFilters.pageSize : localPageSize;
+  const pagination = useMemo(
+    () => ({ pageIndex: localPageIndex, pageSize }),
+    [localPageIndex, pageSize],
+  );
+  const setPagination = useCallback(
+    (updater) => {
+      const next =
+        typeof updater === "function" ? updater({ pageIndex: localPageIndex, pageSize }) : updater;
+      setLocalPageIndex(next.pageIndex ?? 0);
+      if (next.pageSize && next.pageSize !== pageSize) {
+        if (sharedFilters) {
+          sharedFilters.updateTableFilter("pageSize", next.pageSize);
+        } else {
+          setLocalPageSize(next.pageSize);
+        }
+      }
+    },
+    [localPageIndex, pageSize, sharedFilters],
+  );
 
   const [extendOpen, setExtendOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -383,7 +521,6 @@ export function DataTable({
 
   const isActionDates =
     pathname === "/dashboard/action-dates" || pathname?.startsWith("/dashboard/action-dates");
-  const isActionDatesPage = isActionDates;
   const canExtend = isActionDates ? isFeatureAllowed("actionDatesExtend") : true;
   const canMove = isActionDates ? isFeatureAllowed("actionDatesMove") : true;
 
@@ -410,7 +547,15 @@ export function DataTable({
       // --- Cluster filter ---
       if (selectedClusters.length > 0) {
         const c = String(row.cluster || row.cluster_name || "").trim();
-        if (!selectedClusters.includes(c)) return false;
+        const cId = row.clusterId ?? row.cluster_id;
+        const matchesName = selectedClusters.includes(c);
+        const matchesId =
+          cId !== undefined &&
+          cId !== null &&
+          (selectedClusters.includes(cId) ||
+            selectedClusters.includes(Number(cId)) ||
+            selectedClusters.includes(String(cId)));
+        if (!matchesName && !matchesId) return false;
       }
 
       // --- Department In Charge filter ---
@@ -798,13 +943,16 @@ export function DataTable({
                 <DropdownMenuTrigger
                   render={
                     <Button
-                      variant="secondary"
-                      className={`${FILTER_BTN} ${selectedDics.length > 0 ? ACTIVE_RING : ""}`}
+                      variant={selectedDics.length > 0 ? "default" : "secondary"}
+                      className={`${FILTER_BTN}`}
                     >
                       <span className="flex min-w-0 items-center gap-1.5">
                         <HugeiconsIcon icon={DepartementIcon} className="size-3.5 shrink-0" />
                         <span className="truncate">Department</span>
-                        <Badge variant="default" className="h-4 px-1.5 text-[10px] font-semibold">
+                        <Badge
+                          variant={selectedDics.length > 0 ? "secondary" : "default"}
+                          className="h-4 px-1.5 text-[10px] font-semibold"
+                        >
                           {selectedDics.length || "All"}
                         </Badge>
                       </span>
@@ -816,24 +964,17 @@ export function DataTable({
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>Department In Charge</DropdownMenuLabel>
                     <DropdownMenuSeparator />
-                    {ALL_DICS.map((dic) => {
-                      const isEngineering = dic === "Engineering";
-                      return (
-                        <DropdownMenuCheckboxItem
-                          key={dic}
-                          checked={isActionDatesPage ? isEngineering : selectedDics.includes(dic)}
-                          disabled={isActionDatesPage && !isEngineering}
-                          onCheckedChange={() => {
-                            if (isActionDatesPage) return;
-                            toggleDic(dic);
-                          }}
-                          className="text-xs"
-                        >
-                          {dic}
-                        </DropdownMenuCheckboxItem>
-                      );
-                    })}
-                    {!isActionDatesPage && selectedDics.length > 0 && (
+                    {ALL_DICS.map((dic) => (
+                      <DropdownMenuCheckboxItem
+                        key={dic}
+                        checked={selectedDics.includes(dic)}
+                        onCheckedChange={() => toggleDic(dic)}
+                        className="text-xs"
+                      >
+                        {dic}
+                      </DropdownMenuCheckboxItem>
+                    ))}
+                    {selectedDics.length > 0 && (
                       <>
                         <DropdownMenuSeparator />
                         <div className="p-1">

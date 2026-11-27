@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/room-booking (Room Booking Details Endpoint)
 // Purpose: Fetch and normalize active/latest reservation info for a given fo_rooms_id
@@ -14,7 +15,7 @@ const requestSchema = z.object({
   fo_rooms_id: z.coerce.number().int().positive(),
 });
 
-export async function POST(request) {
+async function handlePOST(request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ message: "Session has expired." }, { status: 401 });
@@ -39,3 +40,5 @@ export async function POST(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const POST = withApiCrypto(handlePOST);

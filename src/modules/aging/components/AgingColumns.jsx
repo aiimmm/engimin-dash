@@ -205,6 +205,14 @@ export const AgingColumns = helper.columns([
       // Parse tanggal sebagai tanggal lokal agar tidak bergeser timezone
       const [year, month, day] = datePart.split("-").map(Number);
       const date = new Date(year, month - 1, day);
+      if (
+        !Number.isFinite(year) ||
+        !Number.isFinite(month) ||
+        !Number.isFinite(day) ||
+        !Number.isFinite(date.getTime())
+      ) {
+        return <span className="text-xs">—</span>;
+      }
       const hari = new Intl.DateTimeFormat("id-ID", {
         weekday: "long",
       }).format(date);

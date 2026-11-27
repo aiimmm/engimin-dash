@@ -1,8 +1,9 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 import { safeError } from "@/lib/security";
 import axios from "axios";
 import { NextResponse } from "next/server";
 
-export async function GET(request) {
+async function handleGET(request) {
   try {
     const url =
       "https://go-ops.travelio.com/liohd/cluster/get?key=b26f8ad9dc6df63b5bb2365f97f5d6f25009da144b45258ad9a11674a9e16aa7&status=1&keyword=";
@@ -48,3 +49,5 @@ export async function GET(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status || 500 });
   }
 }
+
+export const GET = withApiCrypto(handleGET);

@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/permissions
 // Purpose: Sinkronisasi permissions global via Upstash Redis
@@ -67,7 +68,7 @@ function mergeWithDefaults(stored) {
 // GET /api/permissions
 // Mengambil permissions terbaru dari Redis (atau default jika belum ada/error)
 // ----------------------------------------------------------------------------
-export async function GET() {
+async function handleGET() {
   const redis = getRedisClient();
 
   // Redis tidak terkonfigurasi → kembalikan default (mode lokal)
@@ -109,7 +110,7 @@ export async function GET() {
 // POST /api/permissions
 // Hanya ADMIN yang boleh menyimpan permissions.
 // ----------------------------------------------------------------------------
-export async function POST(request) {
+async function handlePOST(request) {
   const session = await getSession();
   if (!isAuthorizedAdmin(request, session)) {
     return NextResponse.json(
@@ -157,7 +158,7 @@ export async function POST(request) {
 // DELETE /api/permissions
 // Reset permissions ke default. Admin only.
 // ----------------------------------------------------------------------------
-export async function DELETE(request) {
+async function handleDELETE(request) {
   const session = await getSession();
   if (!isAuthorizedAdmin(request, session)) {
     return NextResponse.json(
@@ -179,3 +180,7 @@ export async function DELETE(request) {
     return NextResponse.json({ message: "Gagal mereset permissions." }, { status: 500 });
   }
 }
+
+export const GET = withApiCrypto(handleGET);
+export const POST = withApiCrypto(handlePOST);
+export const DELETE = withApiCrypto(handleDELETE);

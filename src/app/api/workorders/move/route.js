@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/workorders/move (Move Work Order Tracing Endpoint)
 // Purpose: Send bulk update tracing requests to upstream /updateTracing
@@ -10,7 +11,7 @@ import { isFeatureAllowedServer } from "@/lib/permissions/server";
 import { safeError } from "@/lib/security";
 import { NextResponse } from "next/server";
 
-export async function POST(request) {
+async function handlePOST(request) {
   const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return NextResponse.json({ message: "Session expired." }, { status: 401 });
@@ -63,3 +64,5 @@ export async function POST(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const POST = withApiCrypto(handlePOST);

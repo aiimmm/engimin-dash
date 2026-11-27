@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatsCard } from "@/modules/shared/components/DashboardComponents";
 import {
   Alert02Icon,
@@ -18,7 +19,7 @@ import {
   Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 
-export const AgingStats = ({ stats }) => {
+export const AgingStats = ({ stats, isLoading = false }) => {
   const safeStats = stats || {
     Total: 0,
     TotalUnit: 0,
@@ -38,6 +39,16 @@ export const AgingStats = ({ stats }) => {
     Minor: 0,
     NoRoomStatus: 0,
   };
+
+  if (isLoading) {
+    return (
+      <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {Array.from({ length: 16 }).map((_, i) => (
+          <Skeleton key={i} className="h-24 w-full rounded-xl" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-4 grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

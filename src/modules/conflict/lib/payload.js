@@ -35,14 +35,30 @@ export function createConflictPayload(filters = {}) {
   const tDate = today();
   const tomorrowDate = tomorrow();
   const next7DaysDate = format(addDays(new Date(), 7), "yyyy-MM-dd");
+  const rawCluster = filters.cluster_id || filters.cluster;
+  let cluster_id = [];
+  if (Array.isArray(rawCluster)) {
+    cluster_id = rawCluster
+      .flatMap((c) => (typeof c === "string" && c.includes(",") ? c.split(",") : c))
+      .map((c) => String(c).trim())
+      .filter(Boolean)
+      .map((c) => (isNaN(Number(c)) ? c : Number(c)));
+  } else if (rawCluster !== undefined && rawCluster !== null && rawCluster !== "") {
+    const str = String(rawCluster).trim();
+    if (str.includes(",")) {
+      cluster_id = str
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((c) => (isNaN(Number(c)) ? c : Number(c)));
+    } else {
+      cluster_id = [isNaN(Number(str)) ? str : Number(str)];
+    }
+  }
 
   return {
     status: Array.isArray(filters.status) && filters.status.length ? filters.status : ["1", "2"],
-    cluster_id: Array.isArray(filters.cluster)
-      ? filters.cluster
-      : filters.cluster
-        ? [filters.cluster]
-        : [],
+    cluster_id,
     engginerId: filters.engineer || filters.engginerId || "",
     departmentInCharge: filters.department || filters.departmentInCharge || "",
     isInHouse: filters.isInHouse || "no",

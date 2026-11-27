@@ -12,11 +12,32 @@ import { today, yesterday } from "@/modules/shared/work-orders/lib";
 export function createActionDatesPayload(filters = {}) {
   const yDate = yesterday();
   const tDate = today();
+  const rawCluster = filters.cluster_id || filters.cluster;
+  let cluster_id = [];
+  if (Array.isArray(rawCluster)) {
+    cluster_id = rawCluster
+      .flatMap((c) => (typeof c === "string" && c.includes(",") ? c.split(",") : c))
+      .map((c) => String(c).trim())
+      .filter(Boolean)
+      .map((c) => (isNaN(Number(c)) ? c : Number(c)));
+  } else if (rawCluster !== undefined && rawCluster !== null && rawCluster !== "") {
+    const str = String(rawCluster).trim();
+    if (str.includes(",")) {
+      cluster_id = str
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+        .map((c) => (isNaN(Number(c)) ? c : Number(c)));
+    } else {
+      cluster_id = [isNaN(Number(str)) ? str : Number(str)];
+    }
+  }
+
   return {
     status: filters.status?.length ? filters.status : ["1", "2"],
-    cluster_id: filters.cluster ? [filters.cluster] : [],
+    cluster_id,
     engginerId: filters.engineer || "",
-    departmentInCharge: filters.department || "engineering",
+    departmentInCharge: filters.department || "",
     actionDate_from: filters.dateFrom || filters.actionDate_from || yDate,
     actionDate_to: filters.dateTo || filters.actionDate_to || yDate,
     skipCountPaging: 0,

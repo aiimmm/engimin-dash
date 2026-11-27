@@ -1,10 +1,11 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 import { authorizationHeaders, upstreamApi } from "@/lib/api/upstream";
 import { getSession } from "@/lib/auth/session";
 import { safeError } from "@/lib/security";
 import { tomorrow } from "@/modules/shared/work-orders/lib";
 import { NextResponse } from "next/server";
 
-export async function GET(request) {
+async function handleGET(request) {
   const session = await getSession();
   if (!session || !session.user || !session.user.id) {
     return NextResponse.json({ message: "Session expired." }, { status: 401 });
@@ -49,3 +50,5 @@ export async function GET(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const GET = withApiCrypto(handleGET);

@@ -1,3 +1,4 @@
+import { withApiCrypto } from "@/lib/api/withApiCrypto";
 // ============================================================================
 // API Route — /api/workorders/required-wo/sync-sheet (Google Sheets Sync Endpoint)
 // Purpose: Receive appointment, CI conflict, and aging rows and push to Google Sheets Webhook
@@ -10,7 +11,7 @@ import { safeError } from "@/lib/security";
 import { syncRequiredWorkorderToGoogleSheet } from "@/lib/services";
 import { NextResponse } from "next/server";
 
-export async function POST(request) {
+async function handlePOST(request) {
   const session = await getSession();
   if (!session) {
     return NextResponse.json({ message: "Session expired." }, { status: 401 });
@@ -57,3 +58,5 @@ export async function POST(request) {
     return NextResponse.json({ message: safe.message }, { status: safe.status });
   }
 }
+
+export const POST = withApiCrypto(handlePOST);

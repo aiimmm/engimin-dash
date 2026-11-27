@@ -8,6 +8,12 @@
 
 import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import {
+  decryptApiPayload,
+  encryptApiPayload,
+  isApiEncryptionEnabled,
+  isEncryptedEnvelope,
+} from "@/lib/api/crypto";
+import {
   DEFAULT_USER_TYPE_PERMISSIONS,
   PERMISSIONS_CHANGE_EVENT,
   STORAGE_KEY_PREVIEW,
@@ -42,7 +48,10 @@ async function fetchPermissionsFromApi() {
     try {
       const res = await fetch("/api/permissions", { cache: "no-store" });
       if (!res.ok) return null;
-      const data = await res.json();
+      let data = await res.json();
+      if (isApiEncryptionEnabled() && isEncryptedEnvelope(data)) {
+        data = await decryptApiPayload(data.payload);
+      }
       lastFetchTimestamp = Date.now();
       return data?.permissions || null;
     } catch {
@@ -58,13 +67,19 @@ async function fetchPermissionsFromApi() {
 /** Simpan permissions ke /api/permissions (Redis). */
 async function pushPermissionsToApi(newPermissions) {
   try {
+    const bodyPayload = isApiEncryptionEnabled()
+      ? await encryptApiPayload(newPermissions)
+      : newPermissions;
     const res = await fetch("/api/permissions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newPermissions),
+      body: JSON.stringify(bodyPayload),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      let err = await res.json().catch(() => ({}));
+      if (isApiEncryptionEnabled() && isEncryptedEnvelope(err)) {
+        err = await decryptApiPayload(err.payload).catch(() => err);
+      }
       console.error("[Permissions] Gagal sinkronisasi ke Redis:", res.status, err);
       return false;
     }
@@ -80,7 +95,10 @@ async function deletePermissionsFromApi() {
   try {
     const res = await fetch("/api/permissions", { method: "DELETE" });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
+      let err = await res.json().catch(() => ({}));
+      if (isApiEncryptionEnabled() && isEncryptedEnvelope(err)) {
+        err = await decryptApiPayload(err.payload).catch(() => err);
+      }
       console.error("[Permissions] Gagal reset di Redis:", res.status, err);
       return false;
     }
